@@ -19,7 +19,7 @@ flowchart LR
         WH["Webhook Receiver<br/>אימות חתימה של Meta"]
         Q["Queue + Dedupe<br/>לפי message_id<br/>rate limit לכל לקוח"]
         ORCH["Session Orchestrator<br/>יוצר session ב-API"]
-        TOOLS["Custom Tools Server<br/>search_catalog · check_stock<br/>get_shipping_info · create_lead<br/>create_order_draft · flag_for_owner"]
+        TOOLS["Custom Tools Server<br/>get_conversation · search_catalog<br/>check_stock · send_message<br/>send_product_card · create_lead<br/>create_order_draft · flag_for_owner"]
         EVT["Event Handler<br/>webhooks מ-Anthropic"]
     end
 
@@ -27,7 +27,7 @@ flowchart LR
         AGENT["Agent: insta-dm-agent v1<br/>Sonnet 5.5"]
         LOOP["Session = הלולאה<br/>בתוך Environment<br/>insta-limited"]
         MEM[("🧠 Memory Stores<br/>business-facts (ro)<br/>dm-notes (rw)")]
-        VAULT["🔐 Vault<br/>Instagram OAuth · Google OAuth<br/>business API key"]
+        VAULT["🔐 Vault<br/>IG page token · Google OAuth<br/>backend key"]
         DEP["⏰ Deployment<br/>סיכום יומי 21:00"]
     end
 
@@ -51,7 +51,7 @@ flowchart LR
     LOOP <-->|"tool_use / tool_result"| TOOLS
     TOOLS <--> CAT
     TOOLS --> DB
-    LOOP -->|"instagram MCP: send"| IG
+    TOOLS -->|"send_message"| IG
     TOOLS --> SHEET
     TOOLS -->|"flag_for_owner"| PUSH
     LOOP -->|"idle / terminated"| EVT --> DB
@@ -99,12 +99,13 @@ sequenceDiagram
     BE->>CL: create session (agent v1, env, stores, vault, $0.10)
 
     loop הלולאה של Anthropic (עד 15 סבבים)
-        CL->>MEM: read about.md, faq.md, policies.md, customers/<handle>.md
+        CL->>MEM: read brand.md, faq.md, policies.md, customers/<handle>.md
         CL->>T: tool_use get_conversation
         T-->>CL: tool_result (20 הודעות)
         CL->>T: tool_use search_catalog / check_stock
         T-->>CL: cake_almond_choc · ₪180 · זמין
-        CL->>META: instagram MCP: send message
+        CL->>T: tool_use send_product_card + send_message
+        T->>META: Send API
         META->>C: כרטיס מוצר + תשובה
         CL->>T: tool_use create_lead(hot)
         T->>DB: INSERT leads
@@ -142,7 +143,7 @@ sequenceDiagram
 
 | פלט | נוצר ע"י | נשלח ל | מה עושים איתו |
 |---|---|---|---|
-| **תשובה ללקוח** | instagram MCP (send) | Instagram DM | הלקוח מקבל מענה תוך שניות |
+| **תשובה ללקוח** | `send_message` / `send_product_card` | Instagram DM | הלקוח מקבל מענה תוך שניות |
 | **ליד** | `create_lead` | PostgreSQL + Google Sheets | בעל העסק רואה בדשבורד ועושה follow-up |
 | **טיוטת הזמנה** | `create_order_draft` | Shopify (אחרי אישור) | הופכת להזמנה אמיתית |
 | **התראה** | `flag_for_owner` | WhatsApp / Push | תלונה, needs_owner, מקרה לא ברור |

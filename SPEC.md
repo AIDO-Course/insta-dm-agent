@@ -21,7 +21,8 @@
 
 ## 2. LLM (המוח)
 
-- **מודל:** `claude-sonnet-5-5`, מאמץ `medium`. מהיר וזול מספיק לשיחות קצרות, וחזק מספיק לשיפוט.
+- **מודל:** `claude-sonnet-5-5`, מאמץ `low`. מהיר וזול מספיק לשיחות קצרות, וחזק מספיק לשיפוט.
+- **סוכן הסיכום היומי** (`insta-summary-agent`): `claude-opus-5-5`, מאמץ `medium`. ניתוח של יום שלם, בלי לחץ זמן.
 - **תפקיד:** מחליט מה הצעד הבא: איזה כלי להפעיל, מה לענות, מתי לעצור ולהעביר לבעל העסק.
 - **מה הוא לא עושה:** הוא לא מריץ כלום בעצמו ולא זוכר כלום בעצמו. הוא רק מבקש להפעיל כלי, והפלטפורמה מריצה אותו.
 
@@ -67,7 +68,6 @@ DONE    הלקוח קיבל תשובה (או הודעה שבעל העסק יחז
 
 | Connector | שימוש | הרשאה |
 |---|---|---|
-| `instagram` | קריאת DM ושליחת תשובה | שליחה: `auto` אחרי Rehearsal, קודם `always ask` |
 | `google-sheets` | גיליון הלידים וגיליון "needs a look" | הוספת שורות בלבד: `always ask` |
 | `gmail` | שליחת הדוח היומי לבעל העסק בלבד | `auto`, נמען קבוע אחד |
 
@@ -75,22 +75,24 @@ DONE    הלקוח קיבל תשובה (או הודעה שבעל העסק יחז
 
 | כלי | קלט | פלט | סוג |
 |---|---|---|---|
+| `get_conversation` | מזהה לקוח | 20 ההודעות האחרונות | קריאה |
 | `search_catalog` | מילות חיפוש | רשימת מוצרים, מחיר, קישור | קריאה |
-| `check_stock` | מק"ט | כמות במלאי | קריאה |
-| `get_shipping_info` | עיר | זמן ועלות משלוח | קריאה |
-| `create_lead` | שם, מוצר, הערה | מזהה ליד | כתיבה |
-| `flag_for_owner` | סיבה, קישור לשיחה | אישור | כתיבה |
-| `create_order_draft` | לקוח, מוצרים | טיוטת הזמנה | כתיבה, **תמיד דורש אישור** |
+| `check_stock` | מק"ט, תאריך | זמינות | קריאה |
+| `send_message` | לקוח, טקסט, idempotency_key | אישור שליחה | כתיבה ללקוח |
+| `send_product_card` | לקוח, מק"ט, idempotency_key | אישור שליחה | כתיבה ללקוח |
+| `create_lead` | לקוח, שלב (cold/warm/hot), הערה | מזהה ליד | כתיבה |
+| `create_order_draft` | לקוח, מוצרים, תאריך | טיוטת הזמנה | כתיבה, **תמיד דורש אישור** |
+| `flag_for_owner` | רמה, סיכום | אישור | התראה |
 
-המפתח למערכת העסק לא יוצא מהשרת: הסוכן מבקש, השרת עונה דרך ה-event stream.
+ההגדרות המלאות: [`agent/tools/custom-tools.json`](agent/tools/custom-tools.json). המפתח למערכת העסק לא יוצא מהשרת: הסוכן מבקש, השרת עונה דרך ה-event stream.
 
 ### 4.4 Skills
-- `brand-voice`: סגנון הכתיבה של העסק ודוגמאות לתשובות טובות.
-- `return-policy`: מדיניות החזרות והחלפות, כדי לא לאלתר.
+- `dm-reply-style`: טון, אורך ואימוג'ים לפי שפה, עם דוגמאות לתשובות טובות.
+- `lead-scoring`: סימנים לקביעת שלב הליד (cold / warm / hot).
 
 ### 4.5 מדיניות הרשאות
-- **auto:** כלי קריאה (`search_catalog`, `check_stock`, `get_shipping_info`, קבצי זיכרון).
-- **always ask:** כל דבר שכותב למערכת של העסק (`create_order_draft`, ובתחילת הדרך גם שליחת DM).
+- **auto:** כלי קריאה (`get_conversation`, `search_catalog`, `check_stock`, קבצי זיכרון), `flag_for_owner`, ושליחת DM (`always ask` בשלב ה-Rehearsal בלבד).
+- **always ask:** כל מה שיוצר התחייבות במערכת של העסק: `create_order_draft`.
 
 ---
 
@@ -108,8 +110,8 @@ DONE    הלקוח קיבל תשובה (או הודעה שבעל העסק יחז
 **א. `business-facts` (`read_only`)**: עובדות שבעל העסק כותב והסוכן רק קורא.
 ```
 /mnt/memory/business-facts/
-    about.md          שעות פעילות, כתובת, טלפון
-    faq.md            שאלות נפוצות ותשובות מאושרות
+    brand.md          טון, אורך, מה לא אומרים
+    faq.md            שעות, משלוחים, תשלום, שאלות נפוצות
     policies.md       משלוחים, החזרות, מה אסור להבטיח
 ```
 Description: "עובדות קבועות על העסק. קרא כאן לפני כל תשובה. אל תשנה."
@@ -167,10 +169,10 @@ repeat:
 ```
 
 דוגמה לסבבים:
-1. `read customers/dana_k.md` (לקוחה מוכרת, מידה M)
+1. `get_conversation` + `read customers/dana_k.md` (לקוחה מוכרת)
 2. `search_catalog("שמלה שחורה")`
 3. `check_stock(1042)` (3 במלאי)
-4. שליחת תשובה עם קישור ומחיר
+4. `send_product_card` + `send_message`
 5. `create_lead(...)`
 6. `write customers/dana_k.md`
 
@@ -184,12 +186,12 @@ repeat:
 
 | מסך | הגדרה |
 |---|---|
-| **Agent** | `insta-dm-agent`: המודל, ההוראות מסעיף 3, הכלים מסעיף 4, שני ה-skills. גרסה 1, וכל עריכה יוצרת גרסה חדשה. |
+| **Agent** | `insta-dm-agent`: המודל, ההוראות מסעיף 3 (הנוסח המלא ב-[`agent/prompts/system.md`](agent/prompts/system.md)), הכלים מסעיף 4, שני ה-skills. גרסה 1, וכל עריכה יוצרת גרסה חדשה. |
 | **Environment** | `insta-limited`: קונטיינר ענן, networking מוגבל (deny by default), מותרים רק Instagram, Google (Sheets, Gmail) ו-API של העסק. |
 | **Vault** | `shop-<שם העסק>`: OAuth של Instagram ושל Google (Sheets, Gmail, מתחדש אוטומטית), ומפתח ה-API של העסק כמשתנה סביבה. הסוכן רואה placeholder בלבד. |
 | **Memory** | `business-facts` (`read_only`) + `dm-notes` (`read_write`). |
 | **Session** | agent גרסה 1 (pinned), החדר, שני ה-stores, ה-vault, תקציב $0.10, וההודעה הראשונה: ה-DM של הלקוח. |
-| **Deployment** | `daily-summary`: כל יום ב-21:00 Asia/Jerusalem. סשן שקורא את `last-run.md` ואת גיליון "needs a look" ושולח לבעל העסק סיכום יומי במייל (Gmail). תקציב $0.50. |
+| **Deployment** | `daily-summary`: כל יום ב-21:00 Asia/Jerusalem. סשן שקורא את `last-run.md` ואת גיליון "needs a look" ושולח לבעל העסק סיכום יומי במייל (Gmail), עם הסוכן `insta-summary-agent`. תקציב $1.00. |
 
 ---
 
@@ -215,7 +217,7 @@ repeat:
 
 | Guardrail | ההגדרה |
 |---|---|
-| **תקציב בדולרים** | $0.10 לשיחה, $0.50 לסיכום היומי, תקרה חודשית |
+| **תקציב בדולרים** | $0.10 לשיחה, $1.00 לסיכום היומי, תקרה חודשית |
 | **מדיניות הרשאות** | auto לקריאה, always ask להזמנות ולכתיבה למערכות העסק |
 | **Networking מוגבל** | רק Instagram, Google (Sheets, Gmail) ו-API העסק |
 | **גרסה נעולה** | sessions רצים על גרסה 1 ובודקים את גרסה 2 בצד. חזרה = הפניה לגרסה 1 |

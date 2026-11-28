@@ -1,0 +1,117 @@
+[
+  {
+    "name": "get_conversation",
+    "description": "Returns the last messages between the business and one Instagram customer, oldest first. Call this first on every new DM. Read-only.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "customer_id": { "type": "string", "description": "Instagram-scoped customer id, e.g. ig_1784..." },
+        "limit": { "type": "integer", "default": 20, "maximum": 50 }
+      },
+      "required": ["customer_id"]
+    }
+  },
+  {
+    "name": "search_catalog",
+    "description": "Searches the business catalog by free text (name, ingredient, category, dietary tag). Returns product_id, name, price in ILS and tags. Use it for every price or product question; never quote a price that did not come from this tool. Read-only.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": { "type": "string" },
+        "max_results": { "type": "integer", "default": 5, "maximum": 10 }
+      },
+      "required": ["query"]
+    }
+  },
+  {
+    "name": "check_stock",
+    "description": "Checks availability of one product (and optional variant) for a given date. Use before offering a product. Read-only.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "product_id": { "type": "string" },
+        "variant": { "type": "string", "description": "size / color / flavour, if any" },
+        "date": { "type": "string", "format": "date", "description": "requested pickup or delivery date" }
+      },
+      "required": ["product_id"]
+    }
+  },
+  {
+    "name": "send_message",
+    "description": "Sends one text message to the customer in the Instagram DM. Keep it short. Do not use it to promise discounts, refunds or delivery dates. Idempotent per idempotency_key.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "customer_id": { "type": "string" },
+        "text": { "type": "string", "maxLength": 1000 },
+        "idempotency_key": { "type": "string", "description": "the inbound message_id + a counter, so a retry never sends twice" }
+      },
+      "required": ["customer_id", "text", "idempotency_key"]
+    }
+  },
+  {
+    "name": "send_product_card",
+    "description": "Sends a product card (image, name, price, link) for one catalog product to the customer. Only for product_ids returned by search_catalog.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "customer_id": { "type": "string" },
+        "product_id": { "type": "string" },
+        "idempotency_key": { "type": "string" }
+      },
+      "required": ["customer_id", "product_id", "idempotency_key"]
+    }
+  },
+  {
+    "name": "create_lead",
+    "description": "Records or updates a sales lead in the CRM sheet when the customer shows buying interest. One lead per customer; calling again updates the stage.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "customer_id": { "type": "string" },
+        "stage": { "type": "string", "enum": ["cold", "warm", "hot"] },
+        "product_ids": { "type": "array", "items": { "type": "string" } },
+        "note": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["customer_id", "stage"]
+    }
+  },
+  {
+    "name": "create_order_draft",
+    "description": "Creates a DRAFT order in the shop for the business owner to approve. Requires owner approval before it runs. Use only after the customer explicitly confirmed items and date.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "customer_id": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "product_id": { "type": "string" },
+              "variant": { "type": "string" },
+              "quantity": { "type": "integer", "minimum": 1 }
+            },
+            "required": ["product_id", "quantity"]
+          }
+        },
+        "date": { "type": "string", "format": "date" },
+        "fulfilment": { "type": "string", "enum": ["pickup", "delivery"] }
+      },
+      "required": ["customer_id", "items", "date", "fulfilment"]
+    }
+  },
+  {
+    "name": "flag_for_owner",
+    "description": "Sends an alert to the business owner (WhatsApp/push) with a short summary and a link to the conversation. Use for complaints, anything you are unsure about, and questions you cannot answer from memory or tools.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "level": { "type": "string", "enum": ["info", "needs_owner", "urgent"] },
+        "summary": { "type": "string", "maxLength": 300 },
+        "customer_id": { "type": "string" }
+      },
+      "required": ["level", "summary"]
+    }
+  }
+]
