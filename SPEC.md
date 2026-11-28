@@ -69,6 +69,7 @@ DONE    הלקוח קיבל תשובה (או הודעה שבעל העסק יחז
 |---|---|---|
 | `instagram` | קריאת DM ושליחת תשובה | שליחה: `auto` אחרי Rehearsal, קודם `always ask` |
 | `google-sheets` | גיליון הלידים וגיליון "needs a look" | הוספת שורות בלבד: `always ask` |
+| `gmail` | שליחת הדוח היומי לבעל העסק בלבד | `auto`, נמען קבוע אחד |
 
 ### 4.3 כלים מותאמים (Custom Tools, רצים על השרת של העסק)
 
@@ -184,11 +185,11 @@ repeat:
 | מסך | הגדרה |
 |---|---|
 | **Agent** | `insta-dm-agent`: המודל, ההוראות מסעיף 3, הכלים מסעיף 4, שני ה-skills. גרסה 1, וכל עריכה יוצרת גרסה חדשה. |
-| **Environment** | `insta-limited`: קונטיינר ענן, networking מוגבל (deny by default), מותרים רק Instagram, Google Sheets ו-API של העסק. |
-| **Vault** | `shop-<שם העסק>`: OAuth של Instagram ושל Google (מתחדש אוטומטית), ומפתח ה-API של העסק כמשתנה סביבה. הסוכן רואה placeholder בלבד. |
+| **Environment** | `insta-limited`: קונטיינר ענן, networking מוגבל (deny by default), מותרים רק Instagram, Google (Sheets, Gmail) ו-API של העסק. |
+| **Vault** | `shop-<שם העסק>`: OAuth של Instagram ושל Google (Sheets, Gmail, מתחדש אוטומטית), ומפתח ה-API של העסק כמשתנה סביבה. הסוכן רואה placeholder בלבד. |
 | **Memory** | `business-facts` (`read_only`) + `dm-notes` (`read_write`). |
 | **Session** | agent גרסה 1 (pinned), החדר, שני ה-stores, ה-vault, תקציב $0.10, וההודעה הראשונה: ה-DM של הלקוח. |
-| **Deployment** | `daily-summary`: כל יום ב-21:00 Asia/Jerusalem. סשן שקורא את `last-run.md` ואת גיליון "needs a look" ושולח לבעל העסק סיכום יומי. תקציב $0.50. |
+| **Deployment** | `daily-summary`: כל יום ב-21:00 Asia/Jerusalem. סשן שקורא את `last-run.md` ואת גיליון "needs a look" ושולח לבעל העסק סיכום יומי במייל (Gmail). תקציב $0.50. |
 
 ---
 
@@ -216,7 +217,7 @@ repeat:
 |---|---|
 | **תקציב בדולרים** | $0.10 לשיחה, $0.50 לסיכום היומי, תקרה חודשית |
 | **מדיניות הרשאות** | auto לקריאה, always ask להזמנות ולכתיבה למערכות העסק |
-| **Networking מוגבל** | רק Instagram, Google Sheets ו-API העסק |
+| **Networking מוגבל** | רק Instagram, Google (Sheets, Gmail) ו-API העסק |
 | **גרסה נעולה** | sessions רצים על גרסה 1 ובודקים את גרסה 2 בצד. חזרה = הפניה לגרסה 1 |
 | **Rehearsal** | 20 שיחות בדיקה ידניות, קריאת כל transcript שורה אחרי שורה, ורק אז חיבור ה-webhook |
 | **Finish line** | outcome: "כל DM קיבל תשובה או סומן needs a look, אין מחיר שלא הגיע מהכלי, אין הזמנה בלי אישור" |
